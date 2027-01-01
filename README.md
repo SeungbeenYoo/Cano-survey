@@ -2,8 +2,6 @@
 
 <a href="https://seungbeenyoo.github.io/Cano-survey/"><img src="docs/hero.png" width="100%" alt="카노. 3분 설문하면 붕어빵 1개 무료! 하루 선착순 100명"></a>
 
-<br><br>
-
 <a href="https://seungbeenyoo.github.io/Cano-survey/"><img src="docs/btn-survey.png" width="215" alt="설문하고 붕어빵 받기"></a>&nbsp;
 <a href="https://seungbeenyoo.github.io/cano-homepage/"><img src="docs/btn-home.png" width="160" alt="카노 홈페이지"></a>
 
