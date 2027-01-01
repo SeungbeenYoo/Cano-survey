@@ -46,6 +46,7 @@
   #more { margin-top:-16px; }
   #message { font-size:19px; }
   #sound { margin:14px 0 0; background:#FF6A1F; } #sound.on { background:#F4F5F7; color:#241712; }
+  body.tap { cursor:pointer; } /* 아이폰은 이게 있어야 빈 곳을 눌러도 누른 것으로 친다 */
   #sound-tip { margin:8px 0 0; color:#6B5A52; font-size:15px; }
 </style>
 </head>
@@ -169,7 +170,8 @@
   }
   /* 소리 알림: 새로 사용된 번호를 읽어 준다. 브라우저가 한 번 누르기 전에는 소리를 막으므로, 화면을 새로 열면 한 번 눌러야 한다. */
   var canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-  var sound = false, resume = false, heard = null, speaking = [], awake = null;
+  var sound = false, resume = false, heard = null, speaking = [], spokeAt = 0, awake = null;
+  var iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
   try { resume = canSpeak && localStorage.getItem('owner-sound') === 'on'; } catch (e) {}
   // 12번을 "열두 번"으로 읽지 않게 한글로 바꾼다.
   function sino(n) {
@@ -179,13 +181,18 @@
       return d === '0' ? '' : (d === '1' && u ? '' : digit[d]) + u;
     }).join('');
   }
+  // 읽는 도중 전화가 오거나 다른 앱으로 넘어가면 그 뒤 소리가 모두 밀려 안 나올 수 있어, 밀린 것을 비운다.
+  function clearSpeech() { speaking = []; speechSynthesis.cancel(); }
   function speak(text) {
+    if (speaking.length && Date.now() - spokeAt > 12000) clearSpeech();
+    spokeAt = Date.now();
     var u = new SpeechSynthesisUtterance(text);
     u.lang = 'ko-KR';
-    var voice = speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); })[0];
+    var voices = speechSynthesis.getVoices().filter(function (v) { return /^ko/i.test(v.lang); });
+    var voice = voices.filter(function (v) { return /Yuna|유나/i.test(v.name); })[0] || voices[0]; // 아이폰 기본 한국어 음성
     if (voice) u.voice = voice;
     speaking.push(u); // 읽는 도중에 지워지면 소리가 끊기는 브라우저가 있다
-    u.onend = u.onerror = function () { speaking.splice(speaking.indexOf(u), 1); };
+    u.onend = u.onerror = function () { speaking = speaking.filter(function (x) { return x !== u; }); };
     speechSynthesis.speak(u);
   }
   function announce(list) {
@@ -209,14 +216,15 @@
     $('sound').className = sound ? 'on' : '';
     $('sound').textContent = sound ? '소리 알림 켜짐 (누르면 끄기)' : resume ? '화면을 눌러 소리 다시 켜기' : '사용 완료를 소리로 듣기';
     $('sound').hidden = !canSpeak;
+    document.body.className = resume ? 'tap' : '';
     $('sound-tip').textContent = !canSpeak ? '이 화면에서는 소리 알림을 쓸 수 없습니다. 크롬이나 사파리로 열어 주세요.'
-      : sound ? '이 화면을 켜 두어야 소리가 납니다. 안 들리면 폰의 미디어 음량을 올려 주세요.' : '';
+      : sound ? '이 화면을 켜 두어야 소리가 납니다. 안 들리면 ' + (iphone ? '무음 모드를 끄고 음량을 올려 주세요.' : '폰의 미디어 음량을 올려 주세요.') : '';
   }
   function setSound(on) {
     sound = on; resume = false;
     try { localStorage.setItem('owner-sound', on ? 'on' : 'off'); } catch (e) {}
     if (on) { speak('소리 알림을 켰습니다'); stayAwake(); }
-    else { speechSynthesis.cancel(); if (awake) awake.release(); }
+    else { clearSpeech(); if (awake) awake.release(); }
     drawSound();
   }
   document.addEventListener('click', function (e) {
@@ -226,6 +234,7 @@
   $('refresh').addEventListener('click', load);
   $('retry').addEventListener('click', load);
   document.addEventListener('visibilitychange', function () {
+    if (sound && !document.hidden) clearSpeech();
     stayAwake();
     if (document.hidden) clearTimeout(timer); else if (!stopped) load();
   });
