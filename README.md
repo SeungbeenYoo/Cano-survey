@@ -3,7 +3,7 @@
 <a href="https://seungbeenyoo.github.io/Cano-survey/"><img src="docs/hero.png" width="100%" alt="카노. 3분 설문하면 붕어빵 1개 무료! 하루 선착순 100명"></a>
 
 <a href="https://seungbeenyoo.github.io/Cano-survey/"><img src="docs/btn-survey.png" width="215" alt="설문하고 붕어빵 받기"></a>&nbsp;
-<a href="https://seungbeenyoo.github.io/cano-homepage/"><img src="docs/btn-home.png" width="160" alt="카노 홈페이지"></a>
+<a href="https://seungbeenyoo.github.io/Cano-homepage/"><img src="docs/btn-home.png" width="160" alt="카노 홈페이지"></a>
 
 카드·멤버십 혜택을 챙겨 주는 앱 <b>카노(Cano)</b>를 만들기 위한 소비자 설문입니다.<br>
 설문에 참여하면 붕어빵 1개를 받을 수 있는 쿠폰이 나옵니다.
