@@ -5,9 +5,7 @@
 <a href="https://seungbeenyoo.github.io/Cano-survey/"><img src="docs/btn-survey.png" width="215" alt="설문하고 붕어빵 받기"></a>&nbsp;
 <a href="https://seungbeenyoo.github.io/cano-homepage/"><img src="docs/btn-home.png" width="160" alt="카노 홈페이지"></a>
 
-<br>
-
-카드·멤버십 혜택을 챙겨 주는 앱 **카노(Cano)** 를 만들기 위한 소비자 설문입니다.<br>
+카드·멤버십 혜택을 챙겨 주는 앱 <b>카노(Cano)</b>를 만들기 위한 소비자 설문입니다.<br>
 설문에 참여하면 붕어빵 1개를 받을 수 있는 쿠폰이 나옵니다.
 
 </div>
@@ -54,13 +52,13 @@ flowchart LR
 
 | 부분 | 사용한 것 |
 | --- | --- |
-| 첫 주소 | GitHub Pages |
-| 설문과 쿠폰 화면 | HTML, CSS, JavaScript |
+| 설문과 쿠폰 화면 | GitHub Pages (HTML, CSS, JavaScript) |
 | 쿠폰 발급과 정산 | Google Apps Script |
 | 응답 저장 | Google Sheets |
 
 ```
-├── index.html    설문 화면을 불러오는 페이지
+├── index.html    설문과 쿠폰 화면
+├── img/          설문에 나오는 예시 그림
 ├── docs/         README에 쓰는 이미지
 └── README.md
 ```
