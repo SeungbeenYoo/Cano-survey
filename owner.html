@@ -176,7 +176,7 @@
   // 폰의 음성 기능은 아이폰에서 안 나오는 일이 있어 미리 만든 음성을 튼다. 소리가 나는 페이지는 화면이 꺼져도 멈추지 않으므로
   // 거의 안 들리는 소리를 계속 틀어 두고, 번호가 들어오면 그 자리로 옮긴다. 화면이 꺼진 아이폰은 파일을 바꾸면 막혀서 파일 하나만 쓴다.
   // voice/alert.m4a: 0~60초는 거의 안 들리는 소리, 60초부터 5초마다 한 칸(0 켰습니다, 1~200 번호, 201 여러 개)
-  var SHEET = 'voice/alert.m4a', HEAD = 60, SLOT = 5, VOICES = 200, MANY = 201, player = new Audio(), queue = [], clip = -1, begun = false;
+  var SHEET = 'voice/alert.m4a?2', HEAD = 60, SLOT = 5, VOICES = 200, MANY = 201, player = new Audio(), queue = [], clip = -1, begun = false;
   player.loop = true;
   fetch(SHEET).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { if (!begun) player.src = URL.createObjectURL(b); }).catch(function () {});
   function ring(n) { queue.push(n); step(); }
