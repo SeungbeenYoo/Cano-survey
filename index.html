@@ -41,8 +41,6 @@
   .option input:focus-visible + span, button:focus-visible, textarea:focus-visible, .tel:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
   textarea, .tel { width:100%; padding:13px 14px; border:1.5px solid var(--line); border-radius:10px; font:inherit; color:inherit; background:#fff; }
   textarea { min-height:96px; resize:vertical; }
-  .pin { display:block; width:min(260px,100%); margin:0 auto 12px; text-align:center; font-size:22px; font-weight:700; -webkit-text-security:disc; }
-  .pin::placeholder { font-size:17px; font-weight:400; }
   .hint { white-space:pre-line; margin:6px 0 0; color:var(--soft); font-size:15px; }
   .consent { margin-top:14px; padding:16px; border-radius:10px; background:#F7F3F1; font-size:15px; }
   .consent dl { margin:0 0 12px; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; }
@@ -572,10 +570,8 @@
     var stub;
     if (c.state === 'valid') {
       var error = el('p', { class: 'error', role: 'alert', hidden: true });
-      var button = el('button', { type: 'button', text: '사용 완료', onclick: function () { use(c, button, error, pin); } });
-      // 사장님이 손님 폰에 누르는 번호. 서버가 확인 번호를 쓸 때만 보인다.
-      var pin = el('input', { class: 'tel pin', type: 'tel', inputmode: 'numeric', maxlength: '8', autocomplete: 'off', placeholder: '사장님 확인 번호', 'aria-label': '사장님 확인 번호', hidden: !boot.pin });
-      stub = [el('p', { text: '사장님한테 보여주고 눌러주세요!' }), error, pin, button];
+      var button = el('button', { type: 'button', text: '사용 완료', onclick: function () { use(c, button, error); } });
+      stub = [el('p', { text: '사장님한테 보여주고 눌러주세요!' }), error, button];
     } else if (c.state === 'used') {
       var t = c.usedAt.slice(11).split(':');
       stub = [el('p', { class: 'at', text: day(c.usedAt.slice(0, 10)) + ' ' + (Number(t[0]) < 12 ? '오전 ' : '오후 ') + (Number(t[0]) % 12 || 12) + ':' + t[1] + ':' + t[2] + ' 사용됨' })];
@@ -619,15 +615,14 @@
     return box;
   }
   // 확인 창 없이 바로 사용 처리한다. 두 번 눌러도 서버에서 한 번만 처리된다.
-  function use(c, button, error, pin) {
+  function use(c, button, error) {
     if (button.disabled) return;
     working = true;
     button.disabled = true; button.textContent = '처리 중…'; error.hidden = true;
     function retry(text) { button.disabled = false; button.textContent = '다시 누르기'; error.textContent = text; error.hidden = false; }
-    call('redeemCoupon', pin.hidden ? c.id : { id: c.id, pin: pin.value }, function (r) {
+    call('redeemCoupon', c.id, function (r) {
       if (r.ok) return coupon(r.coupon);
       if (r.coupon) return coupon(r.coupon, r.code === 'used' ? '이미 사용 처리된 쿠폰입니다. 사용 시간을 확인해 주세요.' : '');
-      if (r.code === 'pin') { pin.hidden = false; pin.value = ''; }
       retry(r.message);
     }, function () { retry('연결이 잠시 끊겼습니다. 다시 눌러 주세요.'); });
   }
@@ -674,10 +669,6 @@
 
   function sync(again) {
     call('getStart', { device: knownDevice() }, function (live) {
-      // 쿠폰이 이미 떠 있어도 확인 번호를 켜고 끈 것은 바로 따른다.
-      boot.pin = live.pin;
-      var pin = document.querySelector('.pin');
-      if (pin) pin.hidden = !live.pin;
       var before = JSON.stringify([boot.questions, boot.status, boot.phone, boot.joined || null]);
       save('boot', JSON.stringify({ seed: SEED, boot: live }));
       if (working || document.querySelector('.coupon')) return;
