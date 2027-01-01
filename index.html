@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카노(Cano) 설문하고 붕어빵 받기</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#fff; }
+  iframe { position:fixed; inset:0; width:100%; height:100%; border:0; }
+  #wait { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; color:#241712; background:#fff; word-break:keep-all;
+    font:18px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+  #wait a { padding:14px 20px; border-radius:12px; background:#D63F0A; color:#fff; font-weight:700; text-decoration:none; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<iframe id="app" title="카노 설문과 붕어빵 쿠폰"></iframe>
+<div id="wait"><span>불러오는 중입니다…</span><a id="direct" hidden>여기를 눌러 열기</a></div>
+<script>
+(function () {
+  // 배포 주소가 바뀌면 이 한 줄만 고친다. 사장님용 주소는 여기에 적지 않는다.
+  var APP = 'https://script.google.com/macros/s/AKfycbw98pcJ2ih_0AXzPqi6voFbUORJ4i4EMaTWvy2daYEzt3WOb1tYE7RBCD6ShquHq4OA/exec';
+
+  var KEY = 'cano-coupon', wait = document.getElementById('wait'), direct = document.getElementById('direct');
+  function valid(id) { return /^[0-9a-f]{32}$/.test(id || ''); }
+  function load() { try { return localStorage.getItem(KEY); } catch (e) { return ''; } }
+
+  window.addEventListener('message', function (e) {
+    if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/.test(e.origin)) return;
+    var data = e.data || {};
+    if (data.cano === 'ready') wait.hidden = true;
+    try {
+      if (data.cano === 'coupon' && valid(data.id)) localStorage.setItem(KEY, data.id);
+      if (data.cano === 'clear') localStorage.removeItem(KEY);
+    } catch (err) {}
+  });
+
+  var saved = load(), url = APP + (valid(saved) ? '?saved=' + saved : '');
+  direct.href = url;
+  setTimeout(function () { direct.hidden = false; }, 12000);
+  document.getElementById('app').src = url;
+})();
+</script>
+</body>
+</html>
