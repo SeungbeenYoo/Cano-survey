@@ -58,6 +58,8 @@ flowchart LR
 
 ```
 ├── index.html    설문과 쿠폰 화면
+├── owner.html    정산 화면 (비밀 주소가 있어야 내용이 보임)
+├── icon/         홈 화면 아이콘
 ├── img/          설문에 나오는 예시 그림
 ├── docs/         README에 쓰는 이미지
 └── README.md
