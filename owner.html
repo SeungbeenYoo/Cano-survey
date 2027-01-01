@@ -110,9 +110,9 @@
     $('more').hidden = all || list.length <= 10;
   }
   $('more').addEventListener('click', function () { all = true; drawUses(); });
-  // 화면을 보고 있는 동안 15초마다 새 숫자를 가져온다. 화면을 끄면 멈추고, 다시 켜면 바로 가져온다.
-  var EVERY = 15000, timer, turn = 0, shown = false, stopped = false, photo = false;
-  function later() { clearTimeout(timer); if (!stopped && !document.hidden) timer = setTimeout(load, EVERY); }
+  // 화면을 보고 있거나 소리를 켜 둔 동안 15초마다 새 숫자를 가져온다. 소리를 안 켰으면 화면을 끌 때 멈추고, 다시 켜면 바로 가져온다.
+  var EVERY = 15000, timer, due = 0, turn = 0, shown = false, stopped = false, photo = false;
+  function later() { clearTimeout(timer); due = Date.now() + EVERY; if (!stopped && (sound || !document.hidden)) timer = setTimeout(load, EVERY); }
   function failed(mine) {
     if (mine !== turn) return;
     turn++; clearTimeout(timer);
@@ -125,6 +125,7 @@
     var mine = ++turn;
     clearTimeout(timer);
     timer = setTimeout(function () { failed(mine); }, 30000);
+    due = Date.now() + 35000;
     $('refresh').disabled = true;
     if (!shown) say('불러오는 중입니다…');
     ask('getSettlement', function (r) {
@@ -172,37 +173,48 @@
   var sound = false, resume = false, heard = null, awake = null;
   var iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
   try { resume = localStorage.getItem('owner-sound') === 'on'; } catch (e) {}
-  // 폰의 음성 기능은 아이폰에서 안 나오는 일이 있어, 미리 만든 음성 파일(voice/번호.mp3)을 차례로 튼다.
-  // 아이폰은 한 번 눌러서 튼 플레이어만 그 뒤에 저절로 틀 수 있으므로 플레이어 하나를 계속 쓴다.
-  var VOICES = 200, player = new Audio(), queue = [], playing = '', tries = 0, stuck;
-  function ring(name) { queue.push(name); if (!playing) next(); }
-  function next() {
-    clearTimeout(stuck);
-    playing = queue.shift() || ''; tries = 0;
-    if (playing) play();
+  // 폰의 음성 기능은 아이폰에서 안 나오는 일이 있어 미리 만든 음성을 튼다. 소리가 나는 페이지는 화면이 꺼져도 멈추지 않으므로
+  // 거의 안 들리는 소리를 계속 틀어 두고, 번호가 들어오면 그 자리로 옮긴다. 화면이 꺼진 아이폰은 파일을 바꾸면 막혀서 파일 하나만 쓴다.
+  // voice/alert.m4a: 0~60초는 거의 안 들리는 소리, 60초부터 5초마다 한 칸(0 켰습니다, 1~200 번호, 201 여러 개)
+  var SHEET = 'voice/alert.m4a', HEAD = 60, SLOT = 5, VOICES = 200, MANY = 201, player = new Audio(), queue = [], clip = -1, begun = false;
+  player.loop = true;
+  fetch(SHEET).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { if (!begun) player.src = URL.createObjectURL(b); }).catch(function () {});
+  function ring(n) { queue.push(n); step(); }
+  function seek(n) { clip = n; player.currentTime = HEAD + SLOT * n; }
+  function step() {
+    if (!sound || player.paused || player.seeking) return;
+    var at = player.currentTime - (HEAD + SLOT * clip);
+    if (clip >= 0 && at < -0.5) return seek(clip); // 아직 그 자리로 못 갔으면 다시 옮긴다
+    if (clip >= 0 && at > 2.8) clip = -1;
+    if (clip < 0 && queue.length) seek(queue.shift());
+    else if (clip < 0 && player.currentTime > HEAD - 10) player.currentTime = 1;
+    if (!stopped && Date.now() > due + 1500) load(); // 화면이 꺼지면 타이머가 늦어져서 여기서도 챙긴다
   }
-  function play() {
-    var name = playing;
-    clearTimeout(stuck);
-    stuck = setTimeout(skip, 8000); // 전화가 오거나 통신이 끊겨 끝나지 않으면 기다리지 않는다
-    player.src = 'voice/' + name + '.mp3';
+  function startSound(hello) {
+    if (!begun && !player.src) player.src = SHEET;
+    begun = true; queue = []; clip = -1;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (hello) seek(0);
     var started = player.play();
-    if (started) started.catch(function (e) {
-      if (e.name !== 'NotAllowedError' || playing !== name) return;
-      hush(); sound = false; resume = true; drawSound(); // 브라우저가 막으면 다시 눌러 달라고 알린다
-    });
+    if (started) started.catch(function (e) { if (e.name === 'NotAllowedError') halted(); });
   }
-  function skip() { if (!playing) return; if (tries++) next(); else play(); }
-  function hush() { queue = []; playing = ''; clearTimeout(stuck); player.pause(); }
-  player.addEventListener('ended', next);
-  player.addEventListener('error', function () { if (playing) { clearTimeout(stuck); stuck = setTimeout(skip, 1000); } });
+  // 전화가 오거나 다른 앱이 소리를 틀면 멈춘다. 꺼진 것을 알 수 있게 단추를 바꾸고, 이 화면으로 돌아오면 다시 튼다.
+  function halted() { if (!sound) return; sound = false; resume = true; queue = []; clip = -1; drawSound(); }
+  player.addEventListener('pause', halted);
+  player.addEventListener('play', function () { if (sound) return; sound = true; resume = false; drawSound(); stayAwake(); later(); });
+  player.addEventListener('error', function () { begun = false; player.removeAttribute('src'); halted(); });
+  player.addEventListener('timeupdate', step);
+  setInterval(step, 500);
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: '쿠폰 사용 완료 소리 알림', artist: '붕어빵 정산', artwork: [{ src: 'icon/owner-512.png', sizes: '512x512', type: 'image/png' }] });
+  } catch (e) {}
   function announce(list) {
     var fresh = heard ? list.filter(function (u) { return !heard[u.number + u.time]; }) : [];
     heard = {};
     list.forEach(function (u) { heard[u.number + u.time] = true; });
     if (!sound || !fresh.length) return;
-    if (fresh.length > 5) return ring('many'); // 한참 만에 화면을 켰을 때
-    fresh.forEach(function (u) { ring(u.number >= 1 && u.number <= VOICES ? Number(u.number) : 'many'); });
+    if (fresh.length > 5) return ring(MANY); // 한참 만에 화면을 켰을 때
+    fresh.forEach(function (u) { ring(u.number >= 1 && u.number <= VOICES ? Number(u.number) : MANY); });
   }
   // 화면이 꺼지면 새 번호를 가져오지 못하므로, 소리를 켠 동안은 꺼지지 않게 한다.
   function stayAwake() {
@@ -217,13 +229,13 @@
     $('sound').className = sound ? 'on' : '';
     $('sound').textContent = sound ? '소리 알림 켜짐 (누르면 끄기)' : resume ? '화면을 눌러 소리 다시 켜기' : '사용 완료를 소리로 듣기';
     document.body.className = resume ? 'tap' : '';
-    $('sound-tip').textContent = sound ? '이 화면을 켜 두어야 소리가 납니다. 안 들리면 음량을 올려 주세요.' + (iphone ? ' 그래도 안 들리면 무음 모드를 꺼 주세요.' : '') : '';
+    $('sound-tip').textContent = sound ? '화면을 끄거나 다른 앱을 봐도 들립니다. 다른 앱에서 영상이나 음악을 틀면 멈추니, 이 화면으로 돌아와 주세요. 안 들리면 음량을 올려 주세요.' + (iphone ? ' 그래도 안 들리면 무음 모드를 꺼 주세요.' : '') : '';
   }
   function setSound(on) {
     sound = on; resume = false;
     try { localStorage.setItem('owner-sound', on ? 'on' : 'off'); } catch (e) {}
-    if (on) { ring('on'); stayAwake(); }
-    else { hush(); if (awake) awake.release(); }
+    if (on) { startSound(true); stayAwake(); }
+    else { player.pause(); if (awake) awake.release(); }
     drawSound();
   }
   document.addEventListener('click', function (e) {
@@ -233,9 +245,9 @@
   $('refresh').addEventListener('click', load);
   $('retry').addEventListener('click', load);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && playing) hush(); // 화면을 떠난 사이 멈춘 소리는 버리고 새로 시작한다
+    if (!document.hidden && resume && begun) startSound(false);
     stayAwake();
-    if (document.hidden) clearTimeout(timer); else if (!stopped) load();
+    if (!document.hidden) { if (!stopped) load(); } else if (!sound) clearTimeout(timer);
   });
   // 열어 둔 화면에서 새 비밀 주소를 눌러도 새 주소로 다시 연다.
   window.addEventListener('hashchange', function () { location.reload(); });
